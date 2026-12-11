@@ -85,7 +85,7 @@ struct CleaningView: View {
 
             Group {
                 if isLocked {
-                    countdown
+                    CountdownView(keyboardLock: keyboardLock)
                 } else {
                     durationPicker
                 }
@@ -123,29 +123,6 @@ struct CleaningView: View {
             .labelsHidden()
             .controlSize(.regular)
         }
-    }
-
-    private var countdown: some View {
-        let seconds = keyboardLock.secondsRemaining
-        let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
-
-        return VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("Auto-unlock in")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
-                Spacer()
-                Text(time)
-                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Palette.accent)
-                    .accessibilityLabel("\(seconds) seconds")
-            }
-            ProgressView(value: Double(seconds), total: Double(keyboardLock.duration))
-                .progressViewStyle(.linear)
-                .tint(Palette.accent)
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     private var footer: some View {
@@ -199,6 +176,35 @@ struct CleaningView: View {
     }
 }
 
+// Its own view so the per-second countdown reads `secondsRemaining` here, invalidating
+// only this subtree instead of the whole window and keyboard illustration.
+private struct CountdownView: View {
+    let keyboardLock: KeyboardLock
+
+    var body: some View {
+        let seconds = keyboardLock.secondsRemaining
+        let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
+
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Auto-unlock in")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.secondary)
+                Spacer()
+                Text(time)
+                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Palette.accent)
+                    .accessibilityLabel("\(seconds) seconds")
+            }
+            ProgressView(value: Double(seconds), total: Double(keyboardLock.duration))
+                .progressViewStyle(.linear)
+                .tint(Palette.accent)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -216,7 +222,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
 private struct KeyboardIllustration: View {
     let isLocked: Bool
 
-    private let rows: [[Key]] = [
+    private static let rows: [[Key]] = [
         [.init("esc", 1.3), .init("F1"), .init("F2"), .init("F3"), .init("F4"), .init("F5"), .init("F6"), .init("F7"), .init("F8"), .init("F9"), .init("F10"), .init("F11"), .init("F12")],
         [.init("~"), .init("1"), .init("2"), .init("3"), .init("4"), .init("5"), .init("6"), .init("7"), .init("8"), .init("9"), .init("0"), .init("−"), .init("+"), .init("⌫", 1.6)],
         [.init("⇥", 1.5), .init("Q"), .init("W"), .init("E"), .init("R"), .init("T"), .init("Y"), .init("U"), .init("I"), .init("O"), .init("P"), .init("["), .init("]"), .init("\\")],
@@ -277,8 +283,8 @@ private struct KeyboardIllustration: View {
 
     private var keyboard: some View {
         VStack(spacing: 4) {
-            ForEach(rows.indices, id: \.self) { index in
-                let row = rows[index]
+            ForEach(Self.rows.indices, id: \.self) { index in
+                let row = Self.rows[index]
                 let unit = (270 - CGFloat(row.count - 1) * 4) / row.reduce(0) { $0 + $1.units }
 
                 HStack(spacing: 4) {
