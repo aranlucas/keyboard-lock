@@ -28,4 +28,11 @@ The project uses SwiftUI and system frameworks. The resulting app is ad-hoc sign
 
 ## Publish a release
 
-From **Actions → Release Keyboard Lock**, run the workflow on `main` and enter a version such as `1.0.0`. The workflow builds a universal app, creates the GitHub release with ReleaseMe, and publishes it after uploading `Keyboard-Lock-macOS.zip`. GitHub builds are ad-hoc signed and ship without Apple notarization.
+Every merge to `main` publishes a release. The **Release Keyboard Lock** workflow uses ReleaseMe to choose the next version from [Conventional Commit](https://www.conventionalcommits.org/) messages since the last release:
+
+- `feat:` bumps the minor version.
+- `fix:` bumps the patch version.
+- `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer bumps the major version.
+- Any other message still releases a patch version. These releases have empty notes.
+
+With squash merges, the PR title becomes the commit message, so give the PR a conventional title when the bump matters. The workflow builds a universal app, creates a draft release with ReleaseMe, uploads `Keyboard-Lock-macOS.zip`, then publishes the release. If the run fails, it deletes the draft. To retry, run the workflow on `main` from **Actions**. Builds from GitHub are ad-hoc signed and are not notarized by Apple.
