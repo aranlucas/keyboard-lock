@@ -1,0 +1,151 @@
+import AppKit
+import ApplicationServices
+import Carbon
+import IOKit.hidsystem
+import Observation
+
+@MainActor
+@Observable
+final class KeyboardLock {
+    static let durations = [30, 60, 120]
+
+    var duration = 60
+    private(set) var secondsRemaining = 0
+    private(set) var hasPermission = KeyboardLock.canFilterEvents
+    private(set) var requestedPermission = false
+    private(set) var message: String?
+
+    var isLocked: Bool { secondsRemaining > 0 }
+
+    @ObservationIgnored private var tap: CFMachPort?
+    @ObservationIgnored private var tapSource: CFRunLoopSource?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var deadline: ContinuousClock.Instant?
+
+    // Media keys share a system-defined event type with unrelated system events.
+    private static let mediaEventMask: CGEventMask = 1 << NX_SYSDEFINED
+    private static let keyEventMask: CGEventMask =
+        (1 << CGEventType.keyDown.rawValue) |
+        (1 << CGEventType.keyUp.rawValue) |
+        (1 << CGEventType.flagsChanged.rawValue)
+
+    private static var canFilterEvents: Bool {
+        CGPreflightPostEventAccess() || AXIsProcessTrusted()
+    }
+
+    func refreshPermission() {
+        hasPermission = Self.canFilterEvents
+        if isLocked && !hasPermission {
+            unlock()
+        }
+    }
+
+    func requestPermission() {
+        requestedPermission = true
+        hasPermission = CGRequestPostEventAccess() || Self.canFilterEvents
+    }
+
+    func openPermissionSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func lock() {
+        guard !isLocked else { return }
+        message = nil
+        refreshPermission()
+        guard hasPermission else {
+            requestPermission()
+            return
+        }
+        guard !IsSecureEventInputEnabled() else {
+            message = "Finish typing in the secure field, then try again."
+            return
+        }
+
+        guard let newTap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: Self.keyEventMask | Self.mediaEventMask,
+            callback: Self.filterEvent,
+            userInfo: nil
+        ) else {
+            message = "macOS couldn’t start the lock. Check access in System Settings."
+            return
+        }
+        guard let source = CFMachPortCreateRunLoopSource(nil, newTap, 0) else {
+            CFMachPortInvalidate(newTap)
+            message = "The lock couldn’t start. Try again."
+            return
+        }
+
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: newTap, enable: true)
+        guard CGEvent.tapIsEnabled(tap: newTap) else {
+            CFMachPortInvalidate(newTap)
+            message = "macOS couldn’t start the lock. Check access in System Settings."
+            return
+        }
+
+        tap = newTap
+        tapSource = source
+        deadline = .now.advanced(by: .seconds(duration))
+        secondsRemaining = duration
+
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            // The timer is installed only on the main run loop.
+            MainActor.assumeIsolated { self?.updateCountdown() }
+        }
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func unlock() {
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+        }
+        if let tapSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes)
+        }
+        tap = nil
+        tapSource = nil
+        timer?.invalidate()
+        timer = nil
+        deadline = nil
+        secondsRemaining = 0
+    }
+
+    private nonisolated static let filterEvent: CGEventTapCallBack = { _, type, event, _ in
+        switch type {
+        case .keyDown, .keyUp, .flagsChanged:
+            return nil
+        default:
+            if type.rawValue == NX_SYSDEFINED,
+               let subtype = NSEvent(cgEvent: event)?.subtype.rawValue,
+               subtype == NX_SUBTYPE_AUX_CONTROL_BUTTONS {
+                return nil
+            }
+            return Unmanaged.passUnretained(event)
+        }
+    }
+
+    private func updateCountdown() {
+        guard let tap, CGEvent.tapIsEnabled(tap: tap), !IsSecureEventInputEnabled() else {
+            unlock()
+            message = "macOS interrupted the lock. You can try again."
+            return
+        }
+        guard let deadline, deadline > .now else {
+            unlock()
+            return
+        }
+        let remaining = ContinuousClock.now.duration(to: deadline).components
+        let roundedSeconds = max(1, Int(remaining.seconds) + (remaining.attoseconds > 0 ? 1 : 0))
+        if roundedSeconds != secondsRemaining {
+            secondsRemaining = roundedSeconds
+        }
+    }
+}
