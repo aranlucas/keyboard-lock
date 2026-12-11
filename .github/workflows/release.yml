@@ -1,0 +1,88 @@
+name: Release Keyboard Lock
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (for example, 1.0.0)'
+        required: true
+        type: string
+
+concurrency:
+  group: keyboard-lock-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_TAG: v${{ inputs.version }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Check the release version
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::Use a version such as 1.0.0.'
+            exit 1
+          fi
+
+          existing_tag=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" \
+            --jq ".[] | select(.ref == \"refs/tags/$RELEASE_TAG\") | .ref")
+          if [[ -n "$existing_tag" ]]; then
+            echo "::error::$RELEASE_TAG already exists. Choose a new version."
+            exit 1
+          fi
+
+          if release=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish 2>/dev/null); then
+            if ! jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' <<< "$release" >/dev/null; then
+              echo "::error::$RELEASE_TAG is published or has a draft for another commit. Choose a new version."
+              exit 1
+            fi
+            echo 'draft=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and package the universal app
+        run: |
+          xcodebuild -project KeyboardLock.xcodeproj -scheme KeyboardLock \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build "MARKETING_VERSION=$RELEASE_VERSION" build
+
+          app='build/Build/Products/Release/Keyboard Lock.app'
+          architectures=$(lipo -archs "$app/Contents/MacOS/Keyboard Lock")
+          if [[ " $architectures " != *' arm64 '* || " $architectures " != *' x86_64 '* ]]; then
+            echo "::error::Expected arm64 and x86_64 in the app binary, found: $architectures"
+            exit 1
+          fi
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/Keyboard-Lock-macOS.zip"
+          unzip -tq "$RUNNER_TEMP/Keyboard-Lock-macOS.zip"
+
+      - name: Create draft release with ReleaseMe
+        if: steps.existing.outputs.draft != 'true'
+        uses: dev-build-deploy/release-me@cede87fd8a4829ef571dff6bde807ebbfcaeb3e9 # v1.1.0
+        with:
+          token: ${{ github.token }}
+          version: ${{ inputs.version }}
+          prefix: v
+          draft: true
+
+      - name: Upload and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "$RELEASE_TAG" --target "$GITHUB_SHA"
+          # ReleaseMe v1.1.0 reads asset files as UTF-8. Upload the binary ZIP with gh.
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/Keyboard-Lock-macOS.zip" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest

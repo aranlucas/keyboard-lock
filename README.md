@@ -25,3 +25,7 @@ open 'build/Build/Products/Release/Keyboard Lock.app'
 ```
 
 The project uses SwiftUI and system frameworks. The resulting app is ad-hoc signed for local use.
+
+## Publish a release
+
+From **Actions → Release Keyboard Lock**, run the workflow on `main` and enter a version such as `1.0.0`. The workflow builds a universal app, creates the GitHub release with ReleaseMe, and publishes it after uploading `Keyboard-Lock-macOS.zip`. GitHub builds are ad-hoc signed and ship without Apple notarization.
