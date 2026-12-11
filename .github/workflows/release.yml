@@ -4,93 +4,58 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch:
 
 concurrency:
   group: keyboard-lock-release
   cancel-in-progress: false
 
 jobs:
-  release:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+  # Opens or updates the release PR. Merging that PR creates the tag and the GitHub release.
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          token: ${{ github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: macos-26-intel
     timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
     steps:
-      - name: Check out the release commit
+      - name: Check out the release tag
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
 
-      # Conventional Commits pick the bump: feat -> minor, fix -> patch, breaking -> major.
-      - name: Plan the version from Conventional Commits
-        id: auto
-        uses: dev-build-deploy/release-me@cede87fd8a4829ef571dff6bde807ebbfcaeb3e9 # v1.1.0
-        with:
-          token: ${{ github.token }}
-          prefix: v
-          create-release: false
-
-      # Commits without a Conventional Commit type still ship, as a patch release.
-      - name: Plan a patch version
-        id: patch
-        if: steps.auto.outputs.incremented-version == ''
-        uses: dev-build-deploy/release-me@cede87fd8a4829ef571dff6bde807ebbfcaeb3e9 # v1.1.0
-        with:
-          token: ${{ github.token }}
-          prefix: v
-          increment-type: PATCH
-          create-release: false
-
-      - name: Check for unreleased commits
-        id: pending
-        if: steps.auto.outputs.incremented-version == ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIOUS_TAG: ${{ steps.patch.outputs.previous-version }}
+      - name: Build and package the universal app
         run: |
-          ahead_by=$(gh api "repos/$GITHUB_REPOSITORY/compare/$PREVIOUS_TAG...$GITHUB_SHA" --jq .ahead_by)
-          if [[ "$ahead_by" == 0 ]]; then
-            echo "::notice::No commits since $PREVIOUS_TAG. Skipping the release."
-          else
-            echo "::notice::No feat or fix commits since $PREVIOUS_TAG. Releasing a patch version."
-            echo 'release=true' >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Choose the release version
-        id: plan
-        env:
-          AUTO_TAG: ${{ steps.auto.outputs.incremented-version }}
-          PATCH_TAG: ${{ steps.pending.outputs.release == 'true' && steps.patch.outputs.incremented-version || '' }}
-        run: |
-          if [[ -n "$AUTO_TAG" ]]; then
-            tag=$AUTO_TAG increment_type=''
-          elif [[ -n "$PATCH_TAG" ]]; then
-            tag=$PATCH_TAG increment_type=PATCH
-          else
-            exit 0
-          fi
-
-          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::ReleaseMe planned '$tag', expected a version such as v1.2.3."
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::release-please created '$RELEASE_TAG', expected a tag such as v1.2.3."
             exit 1
           fi
-          {
-            echo "tag=$tag"
-            echo "version=${tag#v}"
-            echo "increment-type=$increment_type"
-          } >> "$GITHUB_OUTPUT"
-          echo "::notice::Releasing $tag"
 
-      - name: Build and package the universal app
-        if: steps.plan.outputs.tag != ''
-        env:
-          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
-        run: |
           xcodebuild -project KeyboardLock.xcodeproj -scheme KeyboardLock \
             -configuration Release -destination 'generic/platform=macOS' \
-            -derivedDataPath build "MARKETING_VERSION=$RELEASE_VERSION" build
+            -derivedDataPath build "MARKETING_VERSION=${RELEASE_TAG#v}" build
 
           app='build/Build/Products/Release/Keyboard Lock.app'
           architectures=$(lipo -archs "$app/Contents/MacOS/Keyboard Lock")
@@ -102,44 +67,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/Keyboard-Lock-macOS.zip"
           unzip -tq "$RUNNER_TEMP/Keyboard-Lock-macOS.zip"
 
-      # No `version` input here: ReleaseMe only writes a changelog when it computes the version itself.
-      - name: Create draft release with ReleaseMe
-        id: release
-        if: steps.plan.outputs.tag != ''
-        uses: dev-build-deploy/release-me@cede87fd8a4829ef571dff6bde807ebbfcaeb3e9 # v1.1.0
-        with:
-          token: ${{ github.token }}
-          prefix: v
-          increment-type: ${{ steps.plan.outputs.increment-type }}
-          draft: true
-
-      - name: Upload and publish
-        if: steps.plan.outputs.tag != ''
+      - name: Attach the app to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          PLANNED_TAG: ${{ steps.plan.outputs.tag }}
-          RELEASE_JSON: ${{ steps.release.outputs.release }}
-        run: |
-          tag=$(jq -r .tag_name <<< "$RELEASE_JSON")
-          if [[ "$tag" != "$PLANNED_TAG" ]]; then
-            echo "::error::ReleaseMe created '$tag', but the app was built as $PLANNED_TAG."
-            exit 1
-          fi
-
-          # ReleaseMe targets refs/heads/main. Pin the tag to the commit that was built.
-          gh release edit "$tag" --target "$GITHUB_SHA"
-          # ReleaseMe v1.1.0 reads asset files as UTF-8. Upload the binary ZIP with gh.
-          gh release upload "$tag" "$RUNNER_TEMP/Keyboard-Lock-macOS.zip" --clobber
-          gh release edit "$tag" --draft=false --latest
-
-      # ReleaseMe counts drafts as releases, so a leftover draft would break the next run.
-      - name: Delete the unpublished draft
-        if: (failure() || cancelled()) && steps.release.outputs.created == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_JSON: ${{ steps.release.outputs.release }}
-        run: |
-          tag=$(jq -r .tag_name <<< "$RELEASE_JSON")
-          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == true ]]; then
-            gh release delete "$tag" --yes
-          fi
+        run: gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/Keyboard-Lock-macOS.zip" --clobber
