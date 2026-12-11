@@ -10,12 +10,13 @@ final class KeyboardLock {
     static let durations = [30, 60, 120]
 
     var duration = 60
+    // Stored rather than derived from `secondsRemaining`, so views and menu items that
+    // only care whether the keyboard is locked aren't invalidated by every countdown tick.
+    private(set) var isLocked = false
     private(set) var secondsRemaining = 0
     private(set) var hasPermission = KeyboardLock.canFilterEvents
     private(set) var requestedPermission = false
     private(set) var message: String?
-
-    var isLocked: Bool { secondsRemaining > 0 }
 
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var tapSource: CFRunLoopSource?
@@ -93,6 +94,7 @@ final class KeyboardLock {
         tapSource = source
         deadline = .now.advanced(by: .seconds(duration))
         secondsRemaining = duration
+        isLocked = true
 
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
             // The timer is installed only on the main run loop.
@@ -116,6 +118,7 @@ final class KeyboardLock {
         timer = nil
         deadline = nil
         secondsRemaining = 0
+        if isLocked { isLocked = false }
     }
 
     private nonisolated static let filterEvent: CGEventTapCallBack = { _, type, event, _ in
