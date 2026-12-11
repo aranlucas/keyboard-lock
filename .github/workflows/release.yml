@@ -74,7 +74,7 @@ jobs:
         uses: dev-build-deploy/release-me@cede87fd8a4829ef571dff6bde807ebbfcaeb3e9 # v1.1.0
         with:
           token: ${{ github.token }}
-          version: ${{ inputs.version }}
+          version: ${{ env.RELEASE_TAG }}
           prefix: v
           draft: true
 
