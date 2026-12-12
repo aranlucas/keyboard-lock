@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Build the release app and verify both architectures and signature
+        run: |
+          xcodebuild -project KeyboardLock.xcodeproj -scheme KeyboardLock \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build build
+
+          app='build/Build/Products/Release/Keyboard Lock.app'
+          architectures=$(lipo -archs "$app/Contents/MacOS/Keyboard Lock")
+          if [[ " $architectures " != *' arm64 '* || " $architectures " != *' x86_64 '* ]]; then
+            echo "::error::Expected arm64 and x86_64 in the app binary, found: $architectures"
+            exit 1
+          fi
+          codesign --verify --deep --strict "$app"
