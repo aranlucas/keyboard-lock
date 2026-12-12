@@ -141,14 +141,19 @@ final class KeyboardLock {
             message = "macOS interrupted the lock. You can try again."
             return
         }
-        guard let deadline, deadline > .now else {
+        let roundedSeconds = Self.remainingSeconds(until: deadline, at: .now)
+        guard roundedSeconds > 0 else {
             unlock()
             return
         }
-        let remaining = ContinuousClock.now.duration(to: deadline).components
-        let roundedSeconds = max(1, Int(remaining.seconds) + (remaining.attoseconds > 0 ? 1 : 0))
         if roundedSeconds != secondsRemaining {
             secondsRemaining = roundedSeconds
         }
+    }
+
+    static func remainingSeconds(until deadline: ContinuousClock.Instant?, at now: ContinuousClock.Instant) -> Int {
+        guard let deadline, deadline > now else { return 0 }
+        let remaining = now.duration(to: deadline).components
+        return Int(remaining.seconds) + (remaining.attoseconds > 0 ? 1 : 0)
     }
 }
