@@ -14,7 +14,8 @@ final class KeyboardLock {
     // only care whether the keyboard is locked aren't invalidated by every countdown tick.
     private(set) var isLocked = false
     private(set) var secondsRemaining = 0
-    private(set) var hasPermission = KeyboardLock.canFilterEvents
+    private(set) var hasPermission: Bool
+    private let checkPermission: () -> Bool
     private(set) var requestedPermission = false
     private(set) var message: String?
 
@@ -34,8 +35,14 @@ final class KeyboardLock {
         CGPreflightPostEventAccess() || AXIsProcessTrusted()
     }
 
+    init(checkPermission: @escaping () -> Bool = { KeyboardLock.canFilterEvents }) {
+        self.checkPermission = checkPermission
+        hasPermission = checkPermission()
+    }
+
     func refreshPermission() {
-        hasPermission = Self.canFilterEvents
+        let allowed = checkPermission()
+        if hasPermission != allowed { hasPermission = allowed }
         if isLocked && !hasPermission {
             unlock()
         }
@@ -43,7 +50,7 @@ final class KeyboardLock {
 
     func requestPermission() {
         requestedPermission = true
-        hasPermission = CGRequestPostEventAccess() || Self.canFilterEvents
+        hasPermission = CGRequestPostEventAccess() || checkPermission()
     }
 
     func openPermissionSettings() {
@@ -92,16 +99,28 @@ final class KeyboardLock {
 
         tap = newTap
         tapSource = source
+        let timer = startCountdown {
+            CGEvent.tapIsEnabled(tap: newTap) && !IsSecureEventInputEnabled()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func startCountdown(canContinue: @escaping @MainActor () -> Bool) -> Timer {
         deadline = .now.advanced(by: .seconds(duration))
         secondsRemaining = duration
         isLocked = true
 
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
             // The timer is installed only on the main run loop.
-            MainActor.assumeIsolated { self?.updateCountdown() }
+            MainActor.assumeIsolated {
+                guard let self, self.isLocked else { return }
+                self.refreshPermission()
+                guard self.isLocked else { return }
+                self.updateCountdown(canContinue: canContinue())
+            }
         }
         self.timer = timer
-        RunLoop.main.add(timer, forMode: .common)
+        return timer
     }
 
     func unlock() {
@@ -135,8 +154,8 @@ final class KeyboardLock {
         }
     }
 
-    private func updateCountdown() {
-        guard let tap, CGEvent.tapIsEnabled(tap: tap), !IsSecureEventInputEnabled() else {
+    private func updateCountdown(canContinue: Bool) {
+        guard canContinue else {
             unlock()
             message = "macOS interrupted the lock. You can try again."
             return
