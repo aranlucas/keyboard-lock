@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/aranlucas/keyboard-lock/compare/v1.0.1...v1.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* release the countdown when access is revoked while locked ([#6](https://github.com/aranlucas/keyboard-lock/issues/6)) ([5f55c90](https://github.com/aranlucas/keyboard-lock/commit/5f55c90c94baf43d6c263d99b015d8d84730ca6e))
+
 ## [1.0.1](https://github.com/aranlucas/keyboard-lock/compare/v1.0.0...v1.0.1) (2026-12-11)
 
 
