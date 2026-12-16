@@ -4,7 +4,10 @@
     ".": {
       "release-type": "simple",
       "package-name": "keyboard-lock",
-      "include-component-in-tag": false
+      "include-component-in-tag": false,
+      "extra-files": [
+        { "type": "generic", "path": "KeyboardLock.xcodeproj/project.pbxproj" }
+      ]
     }
   }
 }
