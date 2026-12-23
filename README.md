@@ -13,6 +13,12 @@ A native macOS utility that pauses keyboard input while you clean your keys. You
 
 The app discards keyboard events during cleaning and keeps no keystroke history. Handling of media keys depends on which events macOS exposes to the app. Touch ID and the hardware power button remain available.
 
+## Run the tests
+
+On macOS 14 or later with Xcode 16 or later, run `swift test` from the project directory (about 13 seconds on a clean build).
+The tests use simulated access and manually fired timers. They never launch the app, request Accessibility access, or install an event tap.
+They don't verify the UI, real keyboard input, or the universal build and signature that CI checks separately.
+
 ## Build from source
 
 Open `KeyboardLock.xcodeproj` in Xcode and run the `KeyboardLock` scheme, or build a universal release from the project directory.
