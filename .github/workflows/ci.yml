@@ -21,10 +21,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test the countdown with simulated time
-        run: |
-          swiftc -swift-version 6 "Keyboard Lock/KeyboardLock.swift" Tests/main.swift -o "$RUNNER_TEMP/countdown-tests"
-          "$RUNNER_TEMP/countdown-tests"
+      - name: Run unit tests
+        run: swift test
 
       - name: Build the release app and verify both architectures and signature
         run: |
