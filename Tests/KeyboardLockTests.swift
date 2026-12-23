@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import IOKit.hidsystem
 import Testing
 @testable import KeyboardLockCore
 
@@ -68,4 +70,32 @@ func verifyRelease(_ cause: ReleaseCause) {
     model.refreshPermission()
     model.unlock()
     checkReleased()
+}
+
+@MainActor
+@Test func countdownExpiresOnTick() {
+    let model = KeyboardLock { true }
+    let start = ContinuousClock.now - .seconds(model.duration + 1)
+    let timer = model.startCountdown(at: start) { true }
+    #expect(timer.isValid && model.isLocked && model.secondsRemaining > 0)
+
+    timer.fire()
+
+    #expect(!timer.isValid)
+    #expect(!model.isLocked)
+    #expect(model.secondsRemaining == 0)
+    #expect(model.message == nil)
+}
+
+@Test func keyFilter() throws {
+    let systemDefined = try #require(CGEventType(rawValue: UInt32(NX_SYSDEFINED)))
+    let mediaKey = Int16(NX_SUBTYPE_AUX_CONTROL_BUTTONS)
+
+    #expect(KeyboardLock.shouldDropEvent(.keyDown, subtype: nil))
+    #expect(KeyboardLock.shouldDropEvent(.keyUp, subtype: nil))
+    #expect(KeyboardLock.shouldDropEvent(.flagsChanged, subtype: nil))
+    #expect(KeyboardLock.shouldDropEvent(systemDefined, subtype: mediaKey))
+    #expect(!KeyboardLock.shouldDropEvent(systemDefined, subtype: 0))
+    #expect(!KeyboardLock.shouldDropEvent(systemDefined, subtype: nil))
+    #expect(!KeyboardLock.shouldDropEvent(.leftMouseDown, subtype: mediaKey))
 }

@@ -105,8 +105,8 @@ final class KeyboardLock {
         RunLoop.main.add(timer, forMode: .common)
     }
 
-    func startCountdown(canContinue: @escaping @MainActor () -> Bool) -> Timer {
-        deadline = .now.advanced(by: .seconds(duration))
+    func startCountdown(at start: ContinuousClock.Instant = .now, canContinue: @escaping @MainActor () -> Bool) -> Timer {
+        deadline = start.advanced(by: .seconds(duration))
         secondsRemaining = duration
         isLocked = true
 
@@ -141,16 +141,17 @@ final class KeyboardLock {
     }
 
     private nonisolated static let filterEvent: CGEventTapCallBack = { _, type, event, _ in
+        let subtype = type.rawValue == NX_SYSDEFINED ? NSEvent(cgEvent: event)?.subtype.rawValue : nil
+        return KeyboardLock.shouldDropEvent(type, subtype: subtype) ? nil : Unmanaged.passUnretained(event)
+    }
+
+    nonisolated static func shouldDropEvent(_ type: CGEventType, subtype: Int16?) -> Bool {
         switch type {
         case .keyDown, .keyUp, .flagsChanged:
-            return nil
+            return true
         default:
-            if type.rawValue == NX_SYSDEFINED,
-               let subtype = NSEvent(cgEvent: event)?.subtype.rawValue,
-               subtype == NX_SUBTYPE_AUX_CONTROL_BUTTONS {
-                return nil
-            }
-            return Unmanaged.passUnretained(event)
+            guard type.rawValue == NX_SYSDEFINED, let subtype else { return false }
+            return subtype == NX_SUBTYPE_AUX_CONTROL_BUTTONS
         }
     }
 
