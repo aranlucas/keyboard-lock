@@ -28,6 +28,11 @@ window.contentView = view
     RunLoop.main.add(model.startCountdown(canContinue: canContinue), forMode: .common)
 }
 
+// The clock ticks every 0.2 seconds, later on a busy Mac. Wait for a release before drawing it.
+@MainActor func waitForRelease() {
+    for _ in 0..<50 where model.isLocked { spin(0.1) }
+}
+
 try shot("no-access")
 allowed = true
 model.refreshPermission()
@@ -43,13 +48,15 @@ try shot("unlocked")
 
 model.duration = 1
 countdown()
-spin(1.2)
+waitForRelease()
 try shot("time-up")
 
 model.duration = 30
 countdown { false }
+waitForRelease()
 try shot("interrupted")
 
 countdown()
 allowed = false
+waitForRelease()
 try shot("access-removed")
