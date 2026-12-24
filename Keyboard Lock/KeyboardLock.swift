@@ -32,7 +32,9 @@ final class KeyboardLock {
         (1 << CGEventType.flagsChanged.rawValue)
 
     private static var canFilterEvents: Bool {
-        CGPreflightPostEventAccess() || AXIsProcessTrusted()
+        // Keep the fast check first: this runs on every countdown tick, and the preflight
+        // call blocks the main thread for about 10 ms.
+        AXIsProcessTrusted() || CGPreflightPostEventAccess()
     }
 
     init(checkPermission: @escaping () -> Bool = { KeyboardLock.canFilterEvents }) {
