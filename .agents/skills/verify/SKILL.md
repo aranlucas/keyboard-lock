@@ -30,7 +30,7 @@ preview preview tools/preview/main.swift; echo "build $?"
 
 ```sh
 xcodebuild -version | head -1; sw_vers -productVersion
-[ "$BUILD/preview" -nt "Keyboard Lock/KeyboardLock.swift" ] && echo "built from this checkout"
+[ -x "$BUILD/preview" ] && [ -z "$(find "Keyboard Lock" tools/preview -name '*.swift' -newer "$BUILD/preview")" ] && echo "built from this checkout"
 grep -nE '\.(lock|requestPermission|openPermissionSettings)\(' tools/preview/main.swift || echo "preview is safe"
 pgrep -lx "Keyboard Lock" || echo "app not running"
 ```
