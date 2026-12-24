@@ -15,9 +15,8 @@ The app discards keyboard events during cleaning and keeps no keystroke history.
 
 ## Run the tests
 
-On macOS 14 or later with Xcode 16 or later, run `swift test` from the project directory (about 13 seconds on a clean build).
-The tests use simulated access and manually fired timers. They never launch the app, request Accessibility access, or install an event tap.
-They don't verify the UI, real keyboard input, or the universal build and signature that CI checks separately.
+On macOS 14 or later with Xcode 16 or later, run `swift test` from the project directory.
+The tests use simulated access and don't verify the UI or real keyboard input.
 
 ## Build from source
 
@@ -30,21 +29,10 @@ xcodebuild -project KeyboardLock.xcodeproj -scheme KeyboardLock \
 open 'build/Build/Products/Release/Keyboard Lock.app'
 ```
 
-The project uses SwiftUI and system frameworks. The resulting app is ad-hoc signed for local use.
+The resulting app is ad-hoc signed for local use.
 
 ## Publish a release
 
-Releases go through a release PR that [release-please](https://github.com/googleapis/release-please) maintains:
-
-1. Merge changes into `main` with [Conventional Commit](https://www.conventionalcommits.org/) messages. With squash merges, the PR title becomes the commit message.
-2. release-please opens or updates a release PR. That PR bumps `.release-please-manifest.json` and adds the new entries to `CHANGELOG.md`.
-3. Merge the release PR. release-please tags the commit and publishes the GitHub release. The workflow then builds a universal app and attaches `Keyboard-Lock-macOS.zip`.
-
-The commit types set the version bump:
-
-- `fix:` bumps the patch version.
-- `feat:` bumps the minor version.
-- `feat!:`, `fix!:` or a `BREAKING CHANGE:` footer bumps the major version.
-- Other types, such as `chore:` and `docs:`, and messages without a type do not open a release PR. They ship with the next release.
+Merge changes into `main` with [Conventional Commit](https://www.conventionalcommits.org/) messages (for squash merges, the PR title). `fix:`, `feat:` and breaking changes make [release-please](https://github.com/googleapis/release-please) open or update a release PR; other types ship with the next release. Merge that PR to tag and publish, and the workflow attaches `Keyboard-Lock-macOS.zip`.
 
 The release is public a few minutes before the zip is attached. If the build fails, open the run in **Actions** and choose **Re-run failed jobs**. Builds from GitHub are ad-hoc signed and are not notarized by Apple.
