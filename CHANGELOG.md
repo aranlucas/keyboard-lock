@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.3](https://github.com/aranlucas/keyboard-lock/compare/v1.0.2...v1.0.3) (2026-12-25)
+
+
+### Performance Improvements
+
+* check Accessibility access first on every countdown tick ([#16](https://github.com/aranlucas/keyboard-lock/issues/16)) ([7dad5ff](https://github.com/aranlucas/keyboard-lock/commit/7dad5ffdd6f8efa5dbd4c0682f26905234b45ddf))
+
 ## [1.0.2](https://github.com/aranlucas/keyboard-lock/compare/v1.0.1...v1.0.2) (2026-12-23)
 
 
