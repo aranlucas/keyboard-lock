@@ -19,7 +19,7 @@ Everything below is safe: no window on screen, no event tap, no permission promp
 Needs macOS 14 or later with Xcode 16 or later. Run from the repo root, in one zsh shell.
 
 ```sh
-EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; BUILD=$(mktemp -d)
+EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; BUILD=$(mktemp -d) && : > "$BUILD/.verify-run" || BUILD=
 preview() { swiftc -swift-version 6 -o "$BUILD/$1" "Keyboard Lock/KeyboardLock.swift" "Keyboard Lock/CleaningView.swift" "$2"; }
 preview preview tools/preview/main.swift; echo "build $?"
 ```
@@ -59,7 +59,7 @@ Expect `tests 0`, `app 0` and `x86_64 arm64`.
 ## Clean up
 
 ```sh
-rm -rf "${BUILD:?}"
+[ -f "${BUILD:?}/.verify-run" ] && rm -rf "$BUILD"
 ls "$EVIDENCE" && git status --short
 ```
 
