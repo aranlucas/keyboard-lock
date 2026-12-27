@@ -56,17 +56,8 @@ jobs:
             exit 1
           fi
 
-          xcodebuild -project KeyboardLock.xcodeproj -scheme KeyboardLock \
-            -configuration Release -destination 'generic/platform=macOS' \
-            -derivedDataPath build "MARKETING_VERSION=${RELEASE_TAG#v}" build
-
+          tools/build-universal.sh "MARKETING_VERSION=${RELEASE_TAG#v}"
           app='build/Build/Products/Release/Keyboard Lock.app'
-          architectures=$(lipo -archs "$app/Contents/MacOS/Keyboard Lock")
-          if [[ " $architectures " != *' arm64 '* || " $architectures " != *' x86_64 '* ]]; then
-            echo "::error::Expected arm64 and x86_64 in the app binary, found: $architectures"
-            exit 1
-          fi
-          codesign --verify --deep --strict "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/Keyboard-Lock-macOS.zip"
           unzip -tq "$RUNNER_TEMP/Keyboard-Lock-macOS.zip"
 
