@@ -4,6 +4,8 @@
 
 A native macOS utility that pauses keyboard input while you clean your keys. Your mouse and trackpad stay active.
 
+![A lock key and a blue microfiber cloth on a white keyboard.](docs/images/cover.jpg)
+
 ## Use the app
 
 1. Open **Keyboard Lock** on macOS 14 or later.
