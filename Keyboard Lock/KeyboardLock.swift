@@ -42,6 +42,26 @@ final class KeyboardLock {
         hasPermission = checkPermission()
     }
 
+    enum PrimaryAction: Hashable {
+        case unlock, lock, openSettings, requestPermission
+    }
+
+    var primaryAction: PrimaryAction {
+        if isLocked { return .unlock }
+        if hasPermission { return .lock }
+        return requestedPermission ? .openSettings : .requestPermission
+    }
+
+    func perform(_ action: PrimaryAction) {
+        guard action == primaryAction else { return }
+        switch action {
+        case .unlock: unlock()
+        case .lock: lock()
+        case .openSettings: openPermissionSettings()
+        case .requestPermission: requestPermission()
+        }
+    }
+
     func refreshPermission() {
         let allowed = checkPermission()
         if hasPermission != allowed { hasPermission = allowed }

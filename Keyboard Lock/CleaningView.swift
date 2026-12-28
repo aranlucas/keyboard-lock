@@ -94,15 +94,20 @@ struct CleaningView: View {
             .padding(.top, 15)
             .padding(.bottom, 13)
 
-            Button(action: performAction) {
+            let action = keyboardLock.primaryAction
+            Button {
+                keyboardLock.perform(action)
+            } label: {
                 HStack {
-                    Text(actionTitle)
+                    Text(action.title)
                     Spacer()
-                    Image(systemName: actionIcon)
+                    Image(systemName: action.icon)
                         .accessibilityHidden(true)
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
+            // Cancel an in-flight Unlock press if the countdown ends before mouse-up.
+            .id(action)
         }
     }
 
@@ -150,28 +155,23 @@ struct CleaningView: View {
             .foregroundStyle(Palette.secondary)
         }
     }
+}
 
-    private var actionTitle: String {
-        if isLocked { return "Unlock Keyboard" }
-        if keyboardLock.hasPermission { return "Lock Keyboard" }
-        return keyboardLock.requestedPermission ? "Open System Settings" : "Grant Access"
+private extension KeyboardLock.PrimaryAction {
+    var title: String {
+        switch self {
+        case .unlock: "Unlock Keyboard"
+        case .lock: "Lock Keyboard"
+        case .openSettings: "Open System Settings"
+        case .requestPermission: "Grant Access"
+        }
     }
 
-    private var actionIcon: String {
-        if isLocked { return "lock.open" }
-        if keyboardLock.hasPermission { return "lock" }
-        return "arrow.up.right"
-    }
-
-    private func performAction() {
-        if isLocked {
-            keyboardLock.unlock()
-        } else if keyboardLock.hasPermission {
-            keyboardLock.lock()
-        } else if keyboardLock.requestedPermission {
-            keyboardLock.openPermissionSettings()
-        } else {
-            keyboardLock.requestPermission()
+    var icon: String {
+        switch self {
+        case .unlock: "lock.open"
+        case .lock: "lock"
+        case .openSettings, .requestPermission: "arrow.up.right"
         }
     }
 }
