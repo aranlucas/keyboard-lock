@@ -87,6 +87,36 @@ func verifyRelease(_ cause: ReleaseCause) {
     #expect(model.message == nil)
 }
 
+@MainActor
+@Test func unlockPressSpanningExpiryDoesNotRestartCountdown() throws {
+    let model = KeyboardLock { true }
+    let start = ContinuousClock.now - .seconds(model.duration + 1)
+    let timer = model.startCountdown(at: start) { true }
+    let pressed = model.primaryAction
+    try #require(pressed == .unlock)
+
+    timer.fire()
+    #expect(model.primaryAction == .lock)
+    model.perform(pressed)
+
+    #expect(!model.isLocked && model.secondsRemaining == 0)
+    #expect(!timer.isValid)
+    #expect(model.message == nil)
+}
+
+@MainActor
+@Test func unlockPressDuringCountdownReleasesImmediately() throws {
+    let model = KeyboardLock { true }
+    let timer = model.startCountdown { true }
+    let pressed = model.primaryAction
+    try #require(pressed == .unlock)
+
+    model.perform(pressed)
+
+    #expect(!timer.isValid && !model.isLocked && model.secondsRemaining == 0)
+    #expect(model.primaryAction == .lock)
+}
+
 @Test func keyFilter() throws {
     let systemDefined = try #require(CGEventType(rawValue: UInt32(NX_SYSDEFINED)))
     let mediaKey = Int16(NX_SUBTYPE_AUX_CONTROL_BUTTONS)
