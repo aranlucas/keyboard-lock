@@ -1,5 +1,5 @@
 import AppKit
-import ApplicationServices
+@preconcurrency import ApplicationServices
 import Carbon
 import IOKit.hidsystem
 import Observation
@@ -31,13 +31,33 @@ final class KeyboardLock {
         (1 << CGEventType.keyUp.rawValue) |
         (1 << CGEventType.flagsChanged.rawValue)
 
-    private static var canFilterEvents: Bool {
-        // Keep the fast check first: this runs on every countdown tick, and the preflight
-        // call blocks the main thread for about 10 ms.
-        AXIsProcessTrusted() || CGPreflightPostEventAccess()
+    // Release CI builds with an older SDK. Resolve the two public 27.3 constants
+    // at runtime so those builds can also distinguish selected apps from all apps.
+    @available(macOS 27.3, *)
+    private static let allAppsTarget: [String: String]? = {
+        func constant(_ name: String) -> String? {
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
+            return symbol.load(as: CFString.self) as String
+        }
+        guard let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+              let target = constant("kAXTrustedCheckTargetAllApplications") else { return nil }
+        return [key: target]
+    }()
+
+    static func systemAccess(prompt: Bool, evaluate: (CFDictionary) -> Bool = AXIsProcessTrustedWithOptions) -> Bool {
+        if #available(macOS 27.3, *) {
+            // Plain AX trust can mean access to just one app. Posting events
+            // also doesn't establish that we can filter keys across all apps.
+            guard let target = allAppsTarget else { return false }
+            var options: [String: Any] = target
+            if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
+            return evaluate(options as CFDictionary)
+        }
+        if prompt { _ = CGRequestPostEventAccess() }
+        return AXIsProcessTrusted() || CGPreflightPostEventAccess()
     }
 
-    init(checkPermission: @escaping () -> Bool = { KeyboardLock.canFilterEvents }) {
+    init(checkPermission: @escaping () -> Bool = { KeyboardLock.systemAccess(prompt: false) }) {
         self.checkPermission = checkPermission
         hasPermission = checkPermission()
     }
@@ -72,7 +92,8 @@ final class KeyboardLock {
 
     func requestPermission() {
         requestedPermission = true
-        hasPermission = CGRequestPostEventAccess() || checkPermission()
+        message = nil
+        hasPermission = Self.systemAccess(prompt: true)
     }
 
     func openPermissionSettings() {
