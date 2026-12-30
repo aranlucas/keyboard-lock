@@ -9,7 +9,7 @@ A native macOS utility that pauses keyboard input while you clean your keys. You
 ## Use the app
 
 1. Open **Keyboard Lock** on macOS 14 or later.
-2. On first launch, click **Grant Access** and follow the macOS prompt. On macOS 14 through 27.2, the permission is under **System Settings → Privacy & Security → Accessibility**. If macOS asks you to reopen the app, do so.
+2. On first launch, click **Grant Access** and follow the macOS prompt. On macOS 27.3 or later, open **System Settings → Privacy & Security → System & App Protection Override** and select **Keyboard Lock**. Pausing typing everywhere requires access to all apps. This grants broad control of your Mac, so only approve it for a build you trust. On macOS 14 through 27.2, use **Privacy & Security → Accessibility**. If macOS asks you to reopen the app, do so.
 3. Choose **30 sec**, **1 min**, or **2 min**, then click **Lock Keyboard**.
 4. Click **Unlock Keyboard** in the window or menu bar to finish early. The keyboard also unlocks when the countdown ends, when you close the window or quit the app, and when your Mac goes to sleep or switches sessions.
 

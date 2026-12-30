@@ -129,3 +129,20 @@ func verifyRelease(_ cause: ReleaseCause) {
     #expect(!KeyboardLock.shouldDropEvent(systemDefined, subtype: nil))
     #expect(!KeyboardLock.shouldDropEvent(.leftMouseDown, subtype: mediaKey))
 }
+
+@MainActor
+@Test func allAppsAccessUsesSameScopeForChecksAndRequests() throws {
+    guard #available(macOS 27.3, *) else { return }
+    for prompt in [false, true] {
+        var evaluated = false
+        let granted = KeyboardLock.systemAccess(prompt: prompt) { options in
+            evaluated = true
+            let values = options as NSDictionary
+            #expect(values["AXTrustedCheckOptionTargetBundleIdentifier"] as? String == "*")
+            #expect((values["AXTrustedCheckOptionPrompt"] as? Bool ?? false) == prompt)
+            return false
+        }
+        #expect(evaluated)
+        #expect(!granted)
+    }
+}

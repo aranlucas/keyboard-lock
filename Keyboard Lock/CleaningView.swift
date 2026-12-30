@@ -36,6 +36,17 @@ struct CleaningView: View {
         }
     }
 
+    private var permissionHint: String {
+        if #available(macOS 27.3, *) {
+            return keyboardLock.requestedPermission
+                ? "Choose All Apps for Keyboard Lock in System & App Protection Override."
+                : "Pausing typing across your Mac requires access to all apps."
+        }
+        return keyboardLock.requestedPermission
+            ? "Allow Keyboard Lock in System Settings, then return here."
+            : "macOS requires permission to pause typing across apps."
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "keyboard")
@@ -141,12 +152,7 @@ struct CleaningView: View {
                 if let message = keyboardLock.message {
                     Label(message, systemImage: "info.circle")
                 } else if !keyboardLock.hasPermission {
-                    Label(
-                        keyboardLock.requestedPermission
-                            ? "Allow Keyboard Lock in System Settings, then return here."
-                            : "macOS requires permission to pause typing across apps.",
-                        systemImage: "hand.raised"
-                    )
+                    Label(permissionHint, systemImage: "hand.raised")
                 } else {
                     Label("Your mouse and trackpad stay active.", systemImage: "cursorarrow")
                 }
