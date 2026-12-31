@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -14,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
