@@ -61,6 +61,6 @@ The eight states:
 
 ## Gotchas
 
-- `access-removed` and the extra cases keep the message from `interrupted`. In the app, `lock()` clears it.
+- `access-removed` must show `message=-`: a change in access clears the message from `interrupted`, so the permission hint shows.
 - `event taps while locked: 0` shows that this countdown ran without an event tap, so it blocked no key. The count at the end cannot show that, because `unlock()` removes a tap. If either is not 0, stop and report it.
 - Never add `lock()` to a case. With the pretend permission it installs a real event tap.

@@ -72,6 +72,22 @@ func verifyRelease(_ cause: ReleaseCause) {
     checkReleased()
 }
 
+// The window shows a message in place of the permission instructions.
+@MainActor
+@Test func losingAccessClearsInterruptionMessage() {
+    let access = FakeAccess()
+    let model = KeyboardLock { access.authorized }
+    model.startCountdown { false }.fire()
+    model.refreshPermission()
+    #expect(model.message != nil)
+
+    access.authorized = false
+    model.refreshPermission()
+
+    #expect(!model.hasPermission)
+    #expect(model.message == nil)
+}
+
 @MainActor
 @Test func countdownExpiresOnTick() {
     let model = KeyboardLock { true }
