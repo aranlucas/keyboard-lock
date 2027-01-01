@@ -84,7 +84,11 @@ final class KeyboardLock {
 
     func refreshPermission() {
         let allowed = checkPermission()
-        if hasPermission != allowed { hasPermission = allowed }
+        if hasPermission != allowed {
+            hasPermission = allowed
+            // An earlier message would hide the permission instructions.
+            message = nil
+        }
         if isLocked && !hasPermission {
             unlock()
         }
