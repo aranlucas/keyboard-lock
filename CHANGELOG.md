@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.4](https://github.com/aranlucas/keyboard-lock/compare/v1.0.3...v1.0.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **permissions:** check access across all apps ([#24](https://github.com/aranlucas/keyboard-lock/issues/24)) ([06d9de7](https://github.com/aranlucas/keyboard-lock/commit/06d9de7907970544241926bcf8b1e4545f2ab626))
+* prevent an Unlock press from relocking after timer expiry ([#22](https://github.com/aranlucas/keyboard-lock/issues/22)) ([00f581d](https://github.com/aranlucas/keyboard-lock/commit/00f581db6db5846814cb09623ccc1a3db1be2c09))
+* show permission instructions when access is lost after an interruption ([#26](https://github.com/aranlucas/keyboard-lock/issues/26)) ([e0f53bc](https://github.com/aranlucas/keyboard-lock/commit/e0f53bc86ddeea197a73802bc622ad5b5fd860b0))
+
 ## [1.0.3](https://github.com/aranlucas/keyboard-lock/compare/v1.0.2...v1.0.3) (2026-12-25)
 
 
